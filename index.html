@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusCare — College Complaint &amp; Grievance Portal</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="navbar hidden" id="navbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      CampusCare <span class="badge">College Grievance Portal</span>
+    </div>
+    <div class="nav-right">
+      <button id="refreshBtn" class="btn btn-secondary btn-sm">Sync JSON</button>
+      <span id="currentUserBadge" class="user-pill"></span>
+      <button id="logoutBtn" class="btn btn-danger btn-sm">Logout</button>
+    </div>
+  </header>
+
+  <!-- LOGIN VIEW -->
+  <main id="loginView" class="container center-box login-bg">
+    <div class="card login-card">
+      <div class="portal-tag">Campus Facility &amp; Academic Desk</div>
+      <h1>CampusCare Login</h1>
+      <p class="subtitle">Report lab, classroom, hostel, library, or sports issues</p>
+
+      <div class="role-tabs">
+        <button type="button" class="tab-btn active" data-role="student">Student Login</button>
+        <button type="button" class="tab-btn" data-role="admin">Administrator Login</button>
+      </div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="usernameInput">Student Name / USN or Admin ID</label>
+          <input type="text" id="usernameInput" placeholder="e.g., student1, 4GW25CI056, or admin" required />
+        </div>
+        <div class="form-group">
+          <label for="passwordInput">Password</label>
+          <input type="password" id="passwordInput" placeholder="Enter password" required />
+        </div>
+        <p id="loginError" class="error-text hidden"></p>
+        <button type="submit" class="btn btn-primary full-width">Sign In to CampusCare</button>
+      </form>
+
+      <div class="demo-creds">
+        <strong>Access Guide:</strong><br />
+        Student: Any Name / USN + any password<br />
+        Administrator: <code>admin</code> / <code>admin123</code>
+      </div>
+    </div>
+  </main>
+
+  <!-- STUDENT DASHBOARD -->
+  <section id="studentView" class="container hidden">
+    <div class="stats-grid" id="studentStats"></div>
+    <div class="hotspot-bar" id="studentHotspots"></div>
+
+    <div class="grid-two">
+      <div class="card">
+        <h2>Submit a Campus Complaint</h2>
+        <p class="card-note">Pick a quick preset or enter details below. Tickets auto-route to campus staff.</p>
+
+        <div class="preset-row">
+          <button type="button" class="preset-chip" data-title="Lab PC not booting" data-loc="CS Lab 2" data-cat="Laboratory" data-prio="High">Lab PC Issue</button>
+          <button type="button" class="preset-chip" data-title="Hot water not available" data-loc="Hostel Block B" data-cat="Hostel" data-prio="High">Hostel Water</button>
+          <button type="button" class="preset-chip" data-title="Projector not displaying" data-loc="Room 304" data-cat="Classroom" data-prio="Medium">Projector / Fan</button>
+          <button type="button" class="preset-chip" data-title="Field is not in good condition" data-loc="Main Sports Ground" data-cat="Sports" data-prio="Medium">Sports Ground</button>
+        </div>
+
+        <form id="complaintForm">
+          <div class="form-group">
+            <label for="compTitle">Complaint Title</label>
+            <input type="text" id="compTitle" placeholder="e.g., Lab PC not booting or projector dim" required />
+          </div>
+          <div class="form-group">
+            <label for="compLocation">Campus Location / Room</label>
+            <input type="text" id="compLocation" placeholder="e.g., CS Lab 2, Hostel B-204, Main Ground" required />
+          </div>
+          <div class="form-group">
+            <label for="compCategory">Campus Category (Auto-Routes Handler)</label>
+            <select id="compCategory" required>
+              <option value="Laboratory" selected>Laboratory → Lab Technician</option>
+              <option value="Classroom">Classroom → Facilities Desk</option>
+              <option value="Hostel">Hostel → Hostel Warden</option>
+              <option value="Library">Library → Chief Librarian</option>
+              <option value="Sports">Sports → PE Officer</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="compPriority">Priority Level</label>
+            <select id="compPriority" required>
+              <option value="High">High (24h SLA)</option>
+              <option value="Medium" selected>Medium (72h SLA)</option>
+              <option value="Low">Low (7d SLA)</option>
+            </select>
+          </div>
+          <div id="smartCategoryHint" class="info-box hidden"></div>
+          <div id="duplicateWarning" class="warn-box hidden"></div>
+          <button type="submit" class="btn btn-primary full-width">Submit Complaint</button>
+        </form>
+        <div id="submitToast" class="toast hidden"></div>
+      </div>
+
+      <div class="card">
+        <div class="dashboard-header">
+          <div>
+            <h2 id="studentTableHeading">My Submitted Complaints</h2>
+            <p class="card-note">Track timeline progress, upvote shared campus tickets, or reopen resolved ones.</p>
+          </div>
+          <div class="role-tabs compact-tabs">
+            <button type="button" class="tab-btn active" id="myTicketsTab">My Tickets</button>
+            <button type="button" class="tab-btn" id="campusFeedTab">All Campus Feed</button>
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Issue &amp; Timeline</th>
+                <th>Category / Handler</th>
+                <th>Priority</th>
+                <th>Votes</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="studentComplaintTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ADMIN DASHBOARD -->
+  <section id="adminView" class="container hidden">
+    <div class="stats-grid" id="adminStats"></div>
+    <div class="hotspot-bar" id="adminHotspots"></div>
+
+    <div class="card">
+      <div class="dashboard-header">
+        <div>
+          <h2>Administrator Resolution Desk</h2>
+          <p class="card-note">Ranked by Priority &amp; Student Support Votes. Add resolution notes or export CSV.</p>
+        </div>
+        <div class="controls">
+          <input type="text" id="searchIdInput" placeholder="Search ID, Title, or Location..." />
+          <select id="statusFilter">
+            <option value="ALL">All Statuses</option>
+            <option value="Pending">Pending</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Resolved">Resolved</option>
+            <option value="Reopened">Reopened</option>
+          </select>
+          <button id="resetFilterBtn" class="btn btn-secondary">Reset</button>
+          <button id="exportCsvBtn" class="btn btn-primary">Export CSV</button>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Student</th>
+              <th>Issue &amp; Timeline</th>
+              <th>Handler</th>
+              <th>Priority</th>
+              <th>Votes</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="complaintTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOGOUT VIEW -->
+  <section id="logoutView" class="container center-box login-bg hidden">
+    <div class="card login-card text-center">
+      <div class="portal-tag">Session Closed</div>
+      <h2>You Have Logged Out</h2>
+      <p class="subtitle">Your complaint records remain saved. Sign back in anytime to submit or resolve tickets.</p>
+      <button id="backToLoginBtn" class="btn btn-primary full-width">Return to Login Portal</button>
+    </div>
+  </section>
+
+  <script>
+    const STORAGE_KEY = "campuscare_portal_v4";
+    const ADMIN_CREDS = { username: "admin", password: "admin123", role: "admin" };
+
+    function slaFromPriority(priority) {
+      if (priority === "High") return "24h SLA";
+      if (priority === "Medium") return "72h SLA";
+      return "7d SLA";
+    }
+
+    function handlerFromCategory(category) {
+      const map = {
+        Laboratory: "Lab Technician",
+        Classroom: "Facilities Desk",
+        Hostel: "Hostel Warden",
+        Library: "Chief Librarian",
+        Sports: "PE Officer"
+      };
+      return map[category] || "Facilities Desk";
+    }
+
+    function suggestCategory(title) {
+      const t = title.toLowerCase();
+      if (/(lab|pc|computer|compiler|keyboard|mouse)/.test(t)) return "Laboratory";
+      if (/(hostel|hot water|mess|warden|bathroom|geyser)/.test(t)) return "Hostel";
+      if (/(field|ground|cricket|football|court|badminton|gym)/.test(t)) return "Sports";
+      if (/(library|book|journal|reading room)/.test(t)) return "Library";
+      if (/(projector|classroom|board|fan|bench|ac)/.test(t)) return "Classroom";
+      return null;
+    }
+
+    function prioWeight(priority) {
+      if (priority === "High") return 3;
+      if (priority === "Medium") return 2;
+      return 1;
+    }
+
+    function normalizeComplaint(item) {
+      const category = item.category || "Laboratory";
+      const priority = item.priority || "Low";
+      return {
+        ...item,
+        location: item.location || "Main Campus",
+        category,
+        handler: item.handler || handlerFromCategory(category),
+        priority,
+        sla: item.sla || slaFromPriority(priority),
+        upvotes: Number(item.upvotes) > 0 ? Number(item.upvotes) : 1,
+        resolutionNote: item.resolutionNote || "",
+        history: item.history || `Submitted -> ${item.status || "Pending"}`
+      };
+    }
+
+    let complaints = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]").map(normalizeComplaint);
+    let selectedRole = "student";
+    let studentFeedMode = "mine";
+    let currentUser = null;
+
+    const navbar = document.getElementById("navbar");
+    const currentUserBadge = document.getElementById("currentUserBadge");
+    const loginView = document.getElementById("loginView");
+    const studentView = document.getElementById("studentView");
+    const adminView = document.getElementById("adminView");
+    const logoutView = document.getElementById("logoutView");
+    const loginError = document.getElementById("loginError");
+    const duplicateWarning = document.getElementById("duplicateWarning");
+    const smartCategoryHint = document.getElementById("smartCategoryHint");
+
+    function sortComplaints() {
+      complaints.sort((a, b) => {
+        const scoreA = prioWeight(a.priority) * 100 + (a.upvotes || 1);
+        const scoreB = prioWeight(b.priority) * 100 + (b.upvotes || 1);
+        return scoreB - scoreA;
+      });
+    }
+
+    function saveState() {
+      sortComplaints();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(complaints));
+    }
+
+    function nextId() {
+      const maxNum = complaints.reduce((acc, item) => {
+        const n = parseInt(String(item.id).replace("CMP-", ""), 10);
+        return Number.isNaN(n) ? acc : Math.max(acc, n);
+      }, 100);
+      return `CMP-${maxNum + 1}`;
+    }
+
+    function statusBadgeClass(status) {
+      return `status-${String(status).replace(/\s+/g, "")}`;
+    }
+
+    function renderStepTrack(status) {
+      const s1 = "done";
+      const s2 = status === "In Progress" || status === "Resolved" ? "done" : "";
+      const s3 = status === "Resolved" ? "done" : "";
+      return `
+        <div class="step-track" title="Submitted -> In Progress -> Resolved">
+          <span class="step-dot ${s1}">Submitted</span>
+          <span class="step-line ${s2}"></span>
+          <span class="step-dot ${s2}">In Progress</span>
+          <span class="step-line ${s3}"></span>
+          <span class="step-dot ${s3}">Resolved</span>
+        </div>
+      `;
+    }
+
+    async function loadFromCJson() {
+      try {
+        const res = await fetch(`./complaints.json?t=${Date.now()}`);
+        if (!res.ok) return;
+        const jsonData = await res.json();
+        if (Array.isArray(jsonData) && jsonData.length > 0) {
+          complaints = jsonData.map(normalizeComplaint);
+          saveState();
+          refreshActiveView();
+        }
+      } catch (_) {}
+    }
+
+    function renderStatsAndHotspots(statsId, hotspotId, list) {
+      const el = document.getElementById(statsId);
+      const total = list.length;
+      const high = list.filter((c) => c.priority === "High").length;
+      const open = list.filter((c) => c.status === "Pending" || c.status === "Reopened").length;
+      const resolved = list.filter((c) => c.status === "Resolved").length;
+
+      el.innerHTML = `
+        <div class="stat-card border-blue"><span class="stat-label">Total Complaints</span><strong class="stat-val">${total}</strong></div>
+        <div class="stat-card border-red"><span class="stat-label">High Priority</span><strong class="stat-val accent-red">${high}</strong></div>
+        <div class="stat-card border-amber"><span class="stat-label">Pending / Reopened</span><strong class="stat-val accent-amber">${open}</strong></div>
+        <div class="stat-card border-green"><span class="stat-label">Resolved</span><strong class="stat-val accent-green">${resolved}</strong></div>
+      `;
+
+      const counts = {};
+      complaints.forEach((c) => {
+        counts[c.category] = (counts[c.category] || 0) + 1;
+      });
+      const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      const hotEl = document.getElementById(hotspotId);
+      hotEl.innerHTML = entries.length
+        ? `<span class="hotspot-title">Campus Hotspots:</span> ` +
+          entries.map(([cat, count]) => `<span class="hotspot-chip">${cat}: <strong>${count}</strong></span>`).join("")
+        : `<span class="hotspot-title">Campus Hotspots:</span> <span class="hotspot-chip">No active reports yet</span>`;
+    }
+
+    function showView(name) {
+      [loginView, studentView, adminView, logoutView, navbar].forEach((el) => el.classList.add("hidden"));
+      if (name === "login") loginView.classList.remove("hidden");
+      if (name === "logout") logoutView.classList.remove("hidden");
+      if (name === "student") {
+        navbar.classList.remove("hidden");
+        studentView.classList.remove("hidden");
+        currentUserBadge.textContent = `Student: ${currentUser.username}`;
+        renderStudentTable();
+      }
+      if (name === "admin") {
+        navbar.classList.remove("hidden");
+        adminView.classList.remove("hidden");
+        currentUserBadge.textContent = `Admin: ${currentUser.username}`;
+        renderAdminTable();
+      }
+    }
+
+    function refreshActiveView() {
+      if (currentUser?.role === "student") renderStudentTable();
+      if (currentUser?.role === "admin") renderAdminTable();
+    }
+
+    document.querySelectorAll("#loginView .tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#loginView .tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedRole = btn.dataset.role;
+        loginError.classList.add("hidden");
+      });
+    });
+
+    document.querySelectorAll(".preset-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.getElementById("compTitle").value = chip.dataset.title;
+        document.getElementById("compLocation").value = chip.dataset.loc;
+        document.getElementById("compCategory").value = chip.dataset.cat;
+        document.getElementById("compPriority").value = chip.dataset.prio;
+        checkSmartHints();
+      });
+    });
+
+    document.getElementById("myTicketsTab").addEventListener("click", () => {
+      studentFeedMode = "mine";
+      document.getElementById("myTicketsTab").classList.add("active");
+      document.getElementById("campusFeedTab").classList.remove("active");
+      document.getElementById("studentTableHeading").textContent = "My Submitted Complaints";
+      renderStudentTable();
+    });
+
+    document.getElementById("campusFeedTab").addEventListener("click", () => {
+      studentFeedMode = "all";
+      document.getElementById("campusFeedTab").classList.add("active");
+      document.getElementById("myTicketsTab").classList.remove("active");
+      document.getElementById("studentTableHeading").textContent = "All Campus Complaints (Upvote Shared Issues)";
+      renderStudentTable();
+    });
+
+    document.getElementById("loginForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const u = document.getElementById("usernameInput").value.trim();
+      const p = document.getElementById("passwordInput").value.trim();
+
+      if (selectedRole === "student") {
+        if (!u || !p) {
+          loginError.textContent = "Please enter a Student Name / USN and password.";
+          loginError.classList.remove("hidden");
+          return;
+        }
+        currentUser = { username: u, role: "student" };
+        loginError.classList.add("hidden");
+        e.target.reset();
+        showView("student");
+      } else {
+        if (u === ADMIN_CREDS.username && p === ADMIN_CREDS.password) {
+          currentUser = ADMIN_CREDS;
+          loginError.classList.add("hidden");
+          e.target.reset();
+          showView("admin");
+        } else {
+          loginError.textContent = "Invalid Admin credentials (use admin / admin123).";
+          loginError.classList.remove("hidden");
+        }
+      }
+    });
+
+    function checkSmartHints() {
+      const title = document.getElementById("compTitle").value.trim();
+      const lowTitle = title.toLowerCase();
+      const selectedCat = document.getElementById("compCategory").value;
+
+      if (title.length < 3) {
+        smartCategoryHint.classList.add("hidden");
+        duplicateWarning.classList.add("hidden");
+        return;
+      }
+
+      const suggested = suggestCategory(title);
+      if (suggested && suggested !== selectedCat) {
+        smartCategoryHint.innerHTML = `Smart Category Tip: This looks like a <strong>${suggested}</strong> issue (currently set to ${selectedCat}).`;
+        smartCategoryHint.classList.remove("hidden");
+      } else {
+        smartCategoryHint.classList.add("hidden");
+      }
+
+      const match = complaints.find(
+        (c) => c.title.toLowerCase().includes(lowTitle) || lowTitle.includes(c.title.toLowerCase())
+      );
+      if (match) {
+        duplicateWarning.textContent = `Similar ticket already exists: ${match.id} "${match.title}" (${match.category} @ ${match.location}, ${match.upvotes} votes). Switch to "All Campus Feed" to upvote it instead!`;
+        duplicateWarning.classList.remove("hidden");
+      } else {
+        duplicateWarning.classList.add("hidden");
+      }
+    }
+
+    document.getElementById("compTitle").addEventListener("input", checkSmartHints);
+    document.getElementById("compCategory").addEventListener("change", checkSmartHints);
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      currentUser = null;
+      showView("logout");
+    });
+
+    document.getElementById("backToLoginBtn").addEventListener("click", () => showView("login"));
+    document.getElementById("refreshBtn").addEventListener("click", loadFromCJson);
+
+    document.getElementById("complaintForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const title = document.getElementById("compTitle").value.trim();
+      const location = document.getElementById("compLocation").value.trim();
+      const category = document.getElementById("compCategory").value;
+      const priority = document.getElementById("compPriority").value;
+      const handler = handlerFromCategory(category);
+      const sla = slaFromPriority(priority);
+
+      const created = {
+        id: nextId(),
+        student: currentUser.username,
+        title,
+        location,
+        category,
+        handler,
+        priority,
+        sla,
+        upvotes: 1,
+        status: "Pending",
+        resolutionNote: "",
+        history: `Submitted -> ${handler} (${sla})`
+      };
+
+      complaints.unshift(created);
+      saveState();
+
+      const toast = document.getElementById("submitToast");
+      toast.textContent = `Submitted ${created.id} @ ${created.location} -> Routed to ${created.handler}`;
+      toast.classList.remove("hidden");
+      duplicateWarning.classList.add("hidden");
+      smartCategoryHint.classList.add("hidden");
+
+      e.target.reset();
+      document.getElementById("compCategory").value = "Laboratory";
+      document.getElementById("compPriority").value = "Medium";
+      renderStudentTable();
+    });
+
+    window.upvoteTicket = function (id) {
+      const item = complaints.find((c) => c.id === id);
+      if (!item) return;
+      item.upvotes = (item.upvotes || 1) + 1;
+      saveState();
+      renderStudentTable();
+    };
+
+    window.reopenTicket = function (id) {
+      const item = complaints.find((c) => c.id === id);
+      if (!item) return;
+      item.status = "Reopened";
+      item.history = `${item.history ? item.history + " -> " : ""}Reopened by ${currentUser.username}`;
+      saveState();
+      renderStudentTable();
+    };
+
+    function renderStudentTable() {
+      const myRows = complaints.filter(
+        (c) => c.student.toLowerCase() === currentUser.username.toLowerCase()
+      );
+      renderStatsAndHotspots("studentStats", "studentHotspots", myRows);
+
+      const rows = studentFeedMode === "mine" ? myRows : complaints;
+      const tbody = document.getElementById("studentComplaintTable");
+
+      tbody.innerHTML = rows.length
+        ? rows.map((c) => {
+            const isOwner = c.student.toLowerCase() === currentUser.username.toLowerCase();
+            const canReopen = isOwner && c.status === "Resolved";
+            return `
+              <tr>
+                <td class="nowrap"><strong>${c.id}</strong></td>
+                <td>
+                  <div class="issue-title">${c.title}</div>
+                  <span class="loc-tag">${c.location}</span>
+                  ${renderStepTrack(c.status)}
+                  ${c.resolutionNote ? `<div class="proof-note">Resolution Note: ${c.resolutionNote}</div>` : ""}
+                  <div class="sub-log">By: ${c.student}</div>
+                </td>
+                <td>
+                  <div>${c.category}</div>
+                  <span class="handler-tag">${c.handler}</span>
+                </td>
+                <td><span class="pill prio-${c.priority}">${c.priority} (${c.sla})</span></td>
+                <td><strong>${c.upvotes}</strong></td>
+                <td><span class="pill ${statusBadgeClass(c.status)}">${c.status}</span></td>
+                <td>
+                  <button class="btn btn-sm btn-upvote" onclick="upvoteTicket('${c.id}')">+1 Vote</button>
+                  ${canReopen ? `<button class="btn btn-sm btn-reopen" onclick="reopenTicket('${c.id}')">Reopen</button>` : ""}
+                </td>
+              </tr>
+            `;
+          }).join("")
+        : `<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px;">No complaints found in this view.</td></tr>`;
+    }
+
+    function renderAdminTable() {
+      renderStatsAndHotspots("adminStats", "adminHotspots", complaints);
+
+      const tbody = document.getElementById("complaintTable");
+      const q = document.getElementById("searchIdInput").value.trim().toLowerCase();
+      const st = document.getElementById("statusFilter").value;
+
+      const filtered = complaints.filter((c) => {
+        const matchQuery =
+          !q ||
+          String(c.id).toLowerCase().includes(q) ||
+          String(c.location).toLowerCase().includes(q) ||
+          String(c.title).toLowerCase().includes(q);
+        const matchStatus = st === "ALL" || c.status === st;
+        return matchQuery && matchStatus;
+      });
+
+      tbody.innerHTML = filtered.length
+        ? filtered.map((c) => `
+            <tr>
+              <td class="nowrap"><strong>${c.id}</strong></td>
+              <td>${c.student}</td>
+              <td>
+                <div class="issue-title">${c.title}</div>
+                <span class="loc-tag">${c.location}</span>
+                ${renderStepTrack(c.status)}
+                ${c.resolutionNote ? `<div class="proof-note">Resolution Note: ${c.resolutionNote}</div>` : ""}
+              </td>
+              <td>
+                <div>${c.category}</div>
+                <span class="handler-tag">${c.handler}</span>
+              </td>
+              <td><span class="pill prio-${c.priority}">${c.priority} (${c.sla})</span></td>
+              <td><strong>${c.upvotes}</strong></td>
+              <td><span class="pill ${statusBadgeClass(c.status)}">${c.status}</span></td>
+              <td>
+                <button class="btn btn-sm btn-progress" onclick="updateStatus('${c.id}','In Progress')">In Progress</button>
+                <button class="btn btn-sm btn-resolve" onclick="resolveWithNote('${c.id}')">Resolve</button>
+              </td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:24px;">No matching complaints.</td></tr>`;
+    }
+
+    window.updateStatus = function (id, newStatus) {
+      const item = complaints.find((c) => c.id === id);
+      if (!item) return;
+      item.status = newStatus;
+      item.history = `${item.history ? item.history + " -> " : ""}${newStatus}`;
+      saveState();
+      renderAdminTable();
+    };
+
+    window.resolveWithNote = function (id) {
+      const item = complaints.find((c) => c.id === id);
+      if (!item) return;
+      const note = window.prompt(`Optional resolution proof note for ${item.id} (leave blank to skip):`, item.resolutionNote || "");
+      if (note === null) return;
+      item.status = "Resolved";
+      item.resolutionNote = note.trim();
+      item.history = `${item.history ? item.history + " -> " : ""}Resolved`;
+      saveState();
+      renderAdminTable();
+    };
+
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const headers = ["ID", "Student", "Title", "Location", "Category", "Handler", "Priority", "SLA", "Upvotes", "Status", "ResolutionNote"];
+      const lines = [headers.join(",")];
+      complaints.forEach((c) => {
+        const row = [c.id, c.student, c.title, c.location, c.category, c.handler, c.priority, c.sla, c.upvotes, c.status, c.resolutionNote]
+          .map((v) => `"${String(v).replace(/"/g, '""')}"`);
+        lines.push(row.join(","));
+      });
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "campuscare_complaints.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("searchIdInput").addEventListener("input", renderAdminTable);
+    document.getElementById("statusFilter").addEventListener("change", renderAdminTable);
+    document.getElementById("resetFilterBtn").addEventListener("click", () => {
+      document.getElementById("searchIdInput").value = "";
+      document.getElementById("statusFilter").value = "ALL";
+      renderAdminTable();
+    });
+
+    loadFromCJson();
+  </script>
+</body>
+</html>
